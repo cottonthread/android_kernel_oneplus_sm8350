@@ -3087,7 +3087,8 @@ static int battery_psy_get_prop(struct power_supply *psy,
 		break;
 	case POWER_SUPPLY_PROP_CAPACITY_LEVEL:
 		pval->intval = POWER_SUPPLY_CAPACITY_LEVEL_NORMAL;
-		if (chip && (chip->ui_soc == 0)) {
+		/* ui_soc is 0 until the gauge is up: require a real voltage reading too */
+		if (chip && chip->ui_soc == 0 && chip->batt_volt > 0) {
 			pval->intval = POWER_SUPPLY_CAPACITY_LEVEL_CRITICAL;
 			chg_err("bat pro POWER_SUPPLY_CAPACITY_LEVEL_CRITICAL, should shutdown!!!\n");
 		}
