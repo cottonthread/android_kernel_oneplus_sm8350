@@ -12,9 +12,9 @@ struct stat;
 struct stat64;
 
 int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd,
-  void __user **arg);
+			  void __user **arg);
 int ksu_handle_execveat(int *fd, struct filename **filename,
-      struct user_arg_ptr *argv, struct user_arg_ptr *envp, int *flags);
+		      struct user_arg_ptr *argv, struct user_arg_ptr *envp, int *flags);
 int ksu_handle_faccessat(int *dfd, const char __user **filename, int *mode, int *flags);
 int ksu_handle_stat(int *dfd, const char __user **filename, int *flags);
 void ksu_handle_sys_read(unsigned int fd);

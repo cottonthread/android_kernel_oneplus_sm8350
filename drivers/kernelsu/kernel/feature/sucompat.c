@@ -8,7 +8,7 @@
 #include <linux/types.h>
 #include <linux/version.h>
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
-#include <asm/pgtable.h>
+#include <linux/pgtable.h>
 #endif
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 14, 0)
 #include <linux/compiler_types.h>
@@ -246,50 +246,54 @@ long ksu_handle_execveat_sucompat_user(const char __user **filename_user, int or
 }
 
 int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr,
-                                struct user_arg_ptr *argv, struct user_arg_ptr *envp, int *flags)
+				struct user_arg_ptr *argv, struct user_arg_ptr *envp, int *flags)
 {
-static const char su[] = SU_PATH;
-const char __user *const __user *argv_user = NULL;
-struct ksu_sulog_pending_event *pending;
-struct filename *filename, *replacement;
-struct file *file;
-const char *target = KSUD_PATH;
-int ret;
+	const char __user *const __user *argv_user = NULL;
+	struct ksu_sulog_pending_event *pending;
+	struct filename *filename, *replacement, *fallback;
+	struct file *file;
+	int ret;
 
-if (!filename_ptr || !ksu_su_compat_enabled || *fd != AT_FDCWD || *flags ||
-    !ksu_is_allow_uid_for_current(current_uid().val))
-return 0;
-filename = *filename_ptr;
-if (IS_ERR_OR_NULL(filename) || strcmp(filename->name, su))
-return 0;
+	if (!filename_ptr || !ksu_su_compat_enabled || *fd != AT_FDCWD || *flags ||
+	    !ksu_is_allow_uid_for_current(current_uid().val))
+		return 0;
+	filename = *filename_ptr;
+	if (IS_ERR_OR_NULL(filename) || strcmp(filename->name, SU_PATH))
+		return 0;
 
-if (argv) {
+	if (argv) {
 #ifdef CONFIG_COMPAT
-if (argv->is_compat)
-argv_user = (const char __user *const __user *)argv->ptr.compat;
-else
+		if (argv->is_compat)
+			argv_user = (const char __user *const __user *)argv->ptr.compat;
+		else
 #endif
-argv_user = argv->ptr.native;
-}
-file = ksu_filp_open_compat(target, O_RDONLY, 0);
-if (IS_ERR(file))
-target = "/system/bin/sh";
-else
-filp_close(file, NULL);
-replacement = getname_kernel(target);
-if (IS_ERR(replacement))
-return 0;
+			argv_user = argv->ptr.native;
+	}
+	replacement = getname_kernel(KSUD_PATH);
+	if (IS_ERR(replacement))
+		return 0;
 
-pending = ksu_sulog_capture_root_execve_manual(filename->name, argv_user, GFP_KERNEL);
-ret = escape_with_root_profile();
-ksu_sulog_emit_pending(pending, ret, GFP_KERNEL);
-if (ret) {
-putname(replacement);
-return 0;
-}
-putname(filename);
-*filename_ptr = replacement;
-return 0;
+	pending = ksu_sulog_capture_root_execve_manual(filename->name, argv_user, GFP_KERNEL);
+	ret = escape_with_root_profile();
+	ksu_sulog_emit_pending(pending, ret, GFP_KERNEL);
+	if (ret) {
+		putname(replacement);
+		return 0;
+	}
+
+	file = ksu_filp_open_compat(KSUD_PATH, O_RDONLY, 0);
+	if (IS_ERR(file)) {
+		fallback = getname_kernel("/system/bin/sh");
+		if (!IS_ERR(fallback)) {
+			putname(replacement);
+			replacement = fallback;
+		}
+	} else {
+		filp_close(file, NULL);
+	}
+	*filename_ptr = replacement;
+	putname(filename);
+	return 0;
 }
 
 // sucompat: permitted process can execute 'su' to gain root access.

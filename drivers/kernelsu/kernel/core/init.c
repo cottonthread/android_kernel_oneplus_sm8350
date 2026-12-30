@@ -30,10 +30,10 @@ extern int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr,
 					struct user_arg_ptr *argv, struct user_arg_ptr *envp, int *flags);
 
 int ksu_handle_execveat(int *fd, struct filename **filename_ptr,
-      struct user_arg_ptr *argv, struct user_arg_ptr *envp, int *flags)
+		      struct user_arg_ptr *argv, struct user_arg_ptr *envp, int *flags)
 {
-ksu_handle_execveat_ksud(fd, filename_ptr, argv, envp, flags);
-return ksu_handle_execveat_sucompat(fd, filename_ptr, argv, envp, flags);
+	ksu_handle_execveat_ksud(fd, filename_ptr, argv, envp, flags);
+	return ksu_handle_execveat_sucompat(fd, filename_ptr, argv, envp, flags);
 }
 
 // workaround for A12-5.10 kernel

@@ -1701,52 +1701,52 @@ static inline bool may_mandlock(void)
 
 static int can_umount(const struct path *path, int flags)
 {
-struct mount *mnt = real_mount(path->mnt);
+	struct mount *mnt = real_mount(path->mnt);
 
-if (flags & ~(MNT_FORCE | MNT_DETACH | MNT_EXPIRE | UMOUNT_NOFOLLOW))
-return -EINVAL;
-if (!may_mount())
-return -EPERM;
-if (path->dentry != path->mnt->mnt_root || !check_mnt(mnt))
-return -EINVAL;
-if (mnt->mnt.mnt_flags & MNT_LOCKED)
-return -EINVAL;
-if ((flags & MNT_FORCE) && !capable(CAP_SYS_ADMIN))
-return -EPERM;
-return 0;
+	if (flags & ~(MNT_FORCE | MNT_DETACH | MNT_EXPIRE | UMOUNT_NOFOLLOW))
+		return -EINVAL;
+	if (!may_mount())
+		return -EPERM;
+	if (path->dentry != path->mnt->mnt_root || !check_mnt(mnt))
+		return -EINVAL;
+	if (mnt->mnt.mnt_flags & MNT_LOCKED)
+		return -EINVAL;
+	if ((flags & MNT_FORCE) && !capable(CAP_SYS_ADMIN))
+		return -EPERM;
+	return 0;
 }
 
 /* Consume the caller's path reference, including on failure. */
 int path_umount(struct path *path, int flags)
 {
-struct mount *mnt = real_mount(path->mnt);
-int ret = can_umount(path, flags);
+	struct mount *mnt = real_mount(path->mnt);
+	int ret = can_umount(path, flags);
 
-if (!ret)
-ret = do_umount(mnt, flags);
-/* path_put() would clear mnt_expiry_mark. */
-dput(path->dentry);
-mntput_no_expire(mnt);
-return ret;
+	if (!ret)
+		ret = do_umount(mnt, flags);
+	/* path_put() would clear mnt_expiry_mark. */
+	dput(path->dentry);
+	mntput_no_expire(mnt);
+	return ret;
 }
 
 int ksys_umount(char __user *name, int flags)
 {
-struct path path;
-int ret;
-int lookup_flags = 0;
+	struct path path;
+	int ret;
+	int lookup_flags = 0;
 
-if (flags & ~(MNT_FORCE | MNT_DETACH | MNT_EXPIRE | UMOUNT_NOFOLLOW))
-return -EINVAL;
-if (!may_mount())
-return -EPERM;
-if (!(flags & UMOUNT_NOFOLLOW))
-lookup_flags |= LOOKUP_FOLLOW;
+	if (flags & ~(MNT_FORCE | MNT_DETACH | MNT_EXPIRE | UMOUNT_NOFOLLOW))
+		return -EINVAL;
+	if (!may_mount())
+		return -EPERM;
+	if (!(flags & UMOUNT_NOFOLLOW))
+		lookup_flags |= LOOKUP_FOLLOW;
 
-ret = user_path_mountpoint_at(AT_FDCWD, name, lookup_flags, &path);
-if (ret)
-return ret;
-return path_umount(&path, flags);
+	ret = user_path_mountpoint_at(AT_FDCWD, name, lookup_flags, &path);
+	if (ret)
+		return ret;
+	return path_umount(&path, flags);
 }
 
 SYSCALL_DEFINE2(umount, char __user *, name, int, flags)
