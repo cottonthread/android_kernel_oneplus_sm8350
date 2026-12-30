@@ -444,7 +444,9 @@ static int fw_decompress_xz(struct device *dev, struct fw_priv *fw_priv,
 
 /* direct firmware loading support */
 static char fw_path_para[256];
+static const char cam_icp_fw_path[] = "/vendor/firmware";
 static const char * const fw_path[] = {
+	cam_icp_fw_path,
 #if IS_ENABLED(CONFIG_OPLUS_FEATURE_WIFI_BDF2)
 	"/mnt/vendor/persist/copy",
 	"/mnt/vendor/persist",
@@ -493,6 +495,13 @@ fw_get_filesystem_firmware(struct device *device, struct fw_priv *fw_priv,
 		return -ENOMEM;
 
 	for (i = 0; i < ARRAY_SIZE(fw_path); i++) {
+		/* Keep the host ICP firmware independent of a container's global path. */
+		if (fw_path[i] == cam_icp_fw_path &&
+		    (!device || strcmp(dev_name(device), "ac00000.qcom,a5") ||
+		     (strcmp(fw_priv->fw_name, "CAMERA_ICP_170.elf") &&
+		      strcmp(fw_priv->fw_name, "CAMERA_ICP.elf"))))
+			continue;
+
 		/* skip the unset customized path */
 		if (!fw_path[i][0])
 			continue;
