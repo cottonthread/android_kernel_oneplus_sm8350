@@ -36,6 +36,7 @@
 #include "policy/app_profile.h"
 #include "selinux/selinux.h"
 #include "sulog/event.h"
+#include "runtime/ksud.h"
 
 #define SU_PATH "/system/bin/su"
 #define SH_PATH "/system/bin/sh"
@@ -245,41 +246,50 @@ long ksu_handle_execveat_sucompat_user(const char __user **filename_user, int or
 }
 
 int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr,
-				 void *__never_use_argv, void *__never_use_envp,
-				 int *__never_use_flags)
+                                struct user_arg_ptr *argv, struct user_arg_ptr *envp, int *flags)
 {
-	struct filename *filename;
-	const char su[] = SU_PATH;
-	static const char ksud_path[] = KSUD_PATH;
-	struct ksu_sulog_pending_event *pending_root = NULL;
-	const char *const *sucompat_argv = (const char *const *)__never_use_argv;
+static const char su[] = SU_PATH;
+const char __user *const __user *argv_user = NULL;
+struct ksu_sulog_pending_event *pending;
+struct filename *filename, *replacement;
+struct file *file;
+const char *target = KSUD_PATH;
+int ret;
 
-	if (unlikely(!filename_ptr))
-		return 0;
+if (!filename_ptr || !ksu_su_compat_enabled || *fd != AT_FDCWD || *flags ||
+    !ksu_is_allow_uid_for_current(current_uid().val))
+return 0;
+filename = *filename_ptr;
+if (IS_ERR_OR_NULL(filename) || strcmp(filename->name, su))
+return 0;
 
-	if (!ksu_su_compat_enabled)
-		return 0;
+if (argv) {
+#ifdef CONFIG_COMPAT
+if (argv->is_compat)
+argv_user = (const char __user *const __user *)argv->ptr.compat;
+else
+#endif
+argv_user = argv->ptr.native;
+}
+file = ksu_filp_open_compat(target, O_RDONLY, 0);
+if (IS_ERR(file))
+target = "/system/bin/sh";
+else
+filp_close(file, NULL);
+replacement = getname_kernel(target);
+if (IS_ERR(replacement))
+return 0;
 
-	if (!ksu_is_allow_uid_for_current(current_uid().val))
-		return 0;
-
-	filename = *filename_ptr;
-	if (IS_ERR(filename))
-		return 0;
-
-	if (likely(memcmp(filename->name, su, sizeof(su))))
-		return 0;
-
-	pr_info("do_execveat_common su found\n");
-
-	pending_root = ksu_sulog_capture_root_execve_kern(filename->name, sucompat_argv, GFP_KERNEL);
-
-	memcpy((void *)filename->name, ksud_path, sizeof(ksud_path));
-
-	escape_with_root_profile();
-	ksu_sulog_emit_pending(pending_root, 0, GFP_KERNEL);
-
-	return 0;
+pending = ksu_sulog_capture_root_execve_manual(filename->name, argv_user, GFP_KERNEL);
+ret = escape_with_root_profile();
+ksu_sulog_emit_pending(pending, ret, GFP_KERNEL);
+if (ret) {
+putname(replacement);
+return 0;
+}
+putname(filename);
+*filename_ptr = replacement;
+return 0;
 }
 
 // sucompat: permitted process can execute 'su' to gain root access.

@@ -27,7 +27,7 @@
 
 extern void __init ksu_lsm_hook_init(void);
 extern int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr,
-					void *argv, void *envp, int *flags);
+					struct user_arg_ptr *argv, struct user_arg_ptr *envp, int *flags);
 
 int ksu_handle_execveat(int *fd, struct filename **filename_ptr,
       struct user_arg_ptr *argv, struct user_arg_ptr *envp, int *flags)
