@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: GPL-2.0 */
+#ifndef _LINUX_KSU_MANUAL_H
+#define _LINUX_KSU_MANUAL_H
+
+#include <linux/compiler.h>
+#include <linux/types.h>
+
+#ifdef CONFIG_KSU_MANUAL_HOOK
+struct filename;
+struct user_arg_ptr;
+struct stat;
+struct stat64;
+
+int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd,
+  void __user **arg);
+int ksu_handle_execveat(int *fd, struct filename **filename,
+      struct user_arg_ptr *argv, struct user_arg_ptr *envp, int *flags);
+int ksu_handle_faccessat(int *dfd, const char __user **filename, int *mode, int *flags);
+int ksu_handle_stat(int *dfd, const char __user **filename, int *flags);
+void ksu_handle_sys_read(unsigned int fd);
+void ksu_handle_newfstat_ret(unsigned int *fd, struct stat __user **statbuf);
+void ksu_handle_fstat64_ret(unsigned long *fd, struct stat64 __user **statbuf);
+int ksu_handle_input_handle_event(unsigned int *type, unsigned int *code, int *value);
+#endif
+
+#endif
